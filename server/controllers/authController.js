@@ -4,13 +4,23 @@ import userModel from "../models/userModel.js";
 import transporter from "../config/nodeMailer.js";
 
 export const register = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, role, specialization, licenseNumber } = req.body;
 
   if (!name || !email || !password) {
     return res.json({
       success: false,
       message: "Missing Details",
     });
+  }
+
+  // Validate doctor-specific fields
+  if (role === 'doctor') {
+    if (!specialization || !licenseNumber) {
+      return res.json({
+        success: false,
+        message: "Specialization and license number are required for doctors",
+      });
+    }
   }
 
   try {
@@ -25,30 +35,66 @@ export const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = new userModel({ name, email, password: hashedPassword });
+    const userData = {
+      name,
+      email,
+      password: hashedPassword,
+      role: role || 'user'
+    };
+
+    // Add doctor-specific fields
+    if (role === 'doctor') {
+      userData.specialization = specialization;
+      userData.licenseNumber = licenseNumber;
+    }
+
+    // Auto-verify all account types for better user experience
+    // Admin approval is the main security gate for doctors
+    userData.isAccountVerified = true;
+
+    const user = new userModel(userData);
     await user.save();
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "7d",
+      expiresIn: "30d", // Extended to 30 days for localStorage persistence
     });
 
+    // Set cookie for backward compatibility
     res.cookie("token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     });
 
+    const roleText = role === 'doctor' ?
+      'Your doctor account has been created and is pending approval.' :
+      'Your account has been created successfully.';
+
     const mailOptions = {
-      from: email,
-      to: process.env.SENDER_EMAIL,
-      subject: "Welcome to Mern-Auth By Ammar",
-      text: `Welcome to AI-Transformer in which you can predict brain tumour by using AI-Transformer model. Your account has been created with email id: ${email}`,
+      from: process.env.SENDER_EMAIL,
+      to: email,
+      subject: "Welcome to BTD",
+      text: `Welcome to BTD (Brain Tumor Detection) - AI-powered brain tumor analysis platform. ${roleText} Your account email: ${email}`,
     };
 
     await transporter.sendMail(mailOptions);
 
-    return res.json({ success: true });
+    return res.json({
+      success: true,
+      token, // Return token in response for localStorage storage
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isAccountVerified: user.isAccountVerified,
+        isApproved: user.isApproved
+      },
+      message: role === 'doctor' ?
+        'Doctor account created. Pending admin approval.' :
+        'Account created successfully.'
+    });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
@@ -77,18 +123,42 @@ export const login = async (req, res) => {
       return res.json({ success: false, message: "Invalid password" });
     }
 
+    // Check if doctor account is approved
+    if (user.role === 'doctor' && !user.isApproved) {
+      return res.json({
+        success: false,
+        message: "Doctor account pending approval. Please contact admin."
+      });
+    }
+
+    // Update last login
+    user.lastLogin = new Date();
+    await user.save();
+
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "7d",
+      expiresIn: "30d", // Extended to 30 days for localStorage persistence
     });
 
+    // Set cookie for backward compatibility
     res.cookie("token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     });
 
-    return res.json({ success: true });
+    return res.json({
+      success: true,
+      token, // Return token in response for localStorage storage
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isAccountVerified: user.isAccountVerified,
+        isApproved: user.isApproved
+      }
+    });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
@@ -195,7 +265,17 @@ export const verifyEmail = async (req, res) => {
 // Check the user is authenticated
 export const isAuthenticated = async (req, res) => {
   try {
-    res.json({ success: true });
+    res.json({
+      success: true,
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        isAccountVerified: req.user.isAccountVerified,
+        isApproved: req.user.isApproved
+      }
+    });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
