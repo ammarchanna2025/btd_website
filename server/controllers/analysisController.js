@@ -12,7 +12,27 @@ const generateDummyAnalysis = () => {
             confidenceScore: Math.floor(Math.random() * 20) + 80,
             processingTime: Math.floor(Math.random() * 30) + 10,
             additionalFindings: "No significant abnormalities detected.",
-            recommendations: "Continue regular monitoring. Follow up in 6 months."
+            recommendations: "Continue regular monitoring. Follow up in 6 months.",
+            // New format results
+            results: {
+                confidence: {
+                    enhancing_tumor: (Math.random() * 0.3 + 0.7).toFixed(4),
+                    tumor_core: (Math.random() * 0.3 + 0.7).toFixed(4),
+                    whole_tumor: (Math.random() * 0.3 + 0.7).toFixed(4)
+                },
+                enhancing_tumor: "0.00%",
+                stage: {
+                    brain_volume: "Normal"
+                },
+                tumor_core: "0.00%",
+                volumes_mm3: {
+                    brain_volume: `${Math.floor(Math.random() * 500000 + 1200000).toLocaleString()}mm³`,
+                    enhancing_tumor: "0mm³",
+                    tumor_core: "0mm³",
+                    whole_tumor: "0mm³"
+                },
+                whole_tumor: "0.00%"
+            }
         };
     }
 
@@ -26,6 +46,17 @@ const generateDummyAnalysis = () => {
     const level = tumorLevels[Math.floor(Math.random() * tumorLevels.length)];
     const grade = tumorGrades[Math.floor(Math.random() * tumorGrades.length)];
     const type = tumorTypes[Math.floor(Math.random() * tumorTypes.length)];
+
+    // Generate random percentages
+    const tumorCorePercent = (Math.random() * 20 + 5).toFixed(2);
+    const wholeTumorPercent = (Math.random() * 25 + 10).toFixed(2);
+    const enhancingTumorPercent = (Math.random() * 8 + 1).toFixed(2);
+
+    // Generate random volumes
+    const brainVolume = Math.floor(Math.random() * 500000 + 1200000);
+    const tumorCoreVolume = Math.floor(Math.random() * 200000 + 50000);
+    const wholeTumorVolume = Math.floor(Math.random() * 300000 + 100000);
+    const enhancingTumorVolume = Math.floor(Math.random() * 50000 + 10000);
 
     return {
         tumorDetected: true,
@@ -42,14 +73,34 @@ const generateDummyAnalysis = () => {
         },
         confidenceScore: Math.floor(Math.random() * 25) + 75,
         processingTime: Math.floor(Math.random() * 120) + 30,
-        additionalFindings: level === 'Critical' ? 
+        additionalFindings: level === 'Critical' ?
             "Mass effect and midline shift observed. Urgent intervention required." :
             "Well-defined lesion with clear boundaries. No immediate complications.",
-        recommendations: level === 'Critical' ? 
+        recommendations: level === 'Critical' ?
             "Immediate neurosurgical consultation required. Consider emergency intervention." :
             level === 'High' ?
             "Urgent oncological consultation. Biopsy recommended within 48 hours." :
-            "Schedule follow-up with oncologist. Consider treatment options."
+            "Schedule follow-up with oncologist. Consider treatment options.",
+        // New format results
+        results: {
+            confidence: {
+                enhancing_tumor: (Math.random() * 0.3 + 0.7).toFixed(4),
+                tumor_core: (Math.random() * 0.3 + 0.7).toFixed(4),
+                whole_tumor: (Math.random() * 0.3 + 0.7).toFixed(4)
+            },
+            enhancing_tumor: `${enhancingTumorPercent}%`,
+            stage: {
+                brain_volume: grade
+            },
+            tumor_core: `${tumorCorePercent}%`,
+            volumes_mm3: {
+                brain_volume: `${brainVolume.toLocaleString()}mm³`,
+                enhancing_tumor: `${enhancingTumorVolume.toLocaleString()}mm³`,
+                tumor_core: `${tumorCoreVolume.toLocaleString()}mm³`,
+                whole_tumor: `${wholeTumorVolume.toLocaleString()}mm³`
+            },
+            whole_tumor: `${wholeTumorPercent}%`
+        }
     };
 };
 

@@ -93,7 +93,7 @@ import fs from 'fs';
 import fastapiAnalysisModel from '../models/fastapiAnalysisModel.js';
 import mriUploadModel from '../models/mriUploadModel.js';
 
-const FASTAPI_URL = process.env.FASTAPI_URL || 'http://localhost:8000';
+const FASTAPI_URL = process.env.FASTAPI_URL || 'http://127.0.0.1:8000';
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -623,7 +623,7 @@ export default TumorAnalysisForm;
 3. **Environment Variables:**
    Add to `server/.env`:
    ```
-   FASTAPI_URL=http://localhost:8000
+   FASTAPI_URL=http://127.0.0.1:8000
    ```
 
 4. **Install Dependencies:**

@@ -18,7 +18,7 @@ npm install axios react-toastify
 
 Add to `server/.env`:
 ```env
-FASTAPI_URL=http://localhost:8000
+FASTAPI_URL=http://127.0.0.1:8000
 ```
 
 ### **3. File Structure Verification**
@@ -57,7 +57,7 @@ uvicorn main:app --reload --port 8000
 ```
 
 Verify FastAPI is running:
-- Visit: http://localhost:8000/docs
+- Visit: http://127.0.0.1:8000/docs
 - Should see Swagger UI with `/analyze` and `/upload-and-analyze` endpoints
 
 ### **Step 2: Start MERN Stack**
@@ -226,7 +226,7 @@ Results are automatically saved to MongoDB with this structure:
 2. **Check Express Logs:**
    ```bash
    # In Express terminal, look for:
-   Calling FastAPI endpoint: http://localhost:8000/analyze
+   Calling FastAPI endpoint: http://127.0.0.1:8000/analyze
    Patient ID: BRATS_485
    ```
 

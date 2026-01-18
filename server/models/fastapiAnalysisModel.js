@@ -6,54 +6,51 @@ const fastapiAnalysisSchema = new mongoose.Schema({
         required: true
     },
     tumor_core: {
-        type: String,
-        required: true
+        percentage: { type: Number, required: false },
+        volume_ml: { type: Number, required: false },
+        confidence: { type: Number, required: false }
     },
     whole_tumor: {
-        type: String,
-        required: true
+        percentage: { type: Number, required: false },
+        volume_ml: { type: Number, required: false },
+        confidence: { type: Number, required: false }
     },
     enhancing_tumor: {
-        type: String,
-        required: true
+        percentage: { type: Number, required: false },
+        volume_ml: { type: Number, required: false },
+        confidence: { type: Number, required: false }
     },
     volumes_mm3: {
         tumor_core: {
             type: String,
-            required: true
+            required: false,
+            default: null
         },
         whole_tumor: {
             type: String,
-            required: true
+            required: false,
+            default: null
         },
         enhancing_tumor: {
             type: String,
-            required: true
+            required: false,
+            default: null
         },
         brain_volume: {
             type: String,
-            required: true
+            required: false,
+            default: null
         }
     },
     confidence: {
-        tumor_core: {
-            type: Number,
-            default: null
-        },
-        whole_tumor: {
-            type: Number,
-            default: null
-        },
-        enhancing_tumor: {
-            type: Number,
-            default: null
-        }
+        type: Number,
+        required: false,
+        default: null
     },
     stage: {
-        brain_volume: {
-            type: String,
-            required: true
-        }
+        type: String,
+        required: false,
+        default: null
     },
     createdAt: {
         type: Date,

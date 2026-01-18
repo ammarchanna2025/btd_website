@@ -79,6 +79,25 @@ const analysisSchema = new mongoose.Schema({
     },
     recommendations: {
         type: String
+    },
+    results: {
+        confidence: {
+            enhancing_tumor: String,
+            tumor_core: String,
+            whole_tumor: String
+        },
+        enhancing_tumor: String,
+        stage: {
+            brain_volume: String
+        },
+        tumor_core: String,
+        volumes_mm3: {
+            brain_volume: String,
+            enhancing_tumor: String,
+            tumor_core: String,
+            whole_tumor: String
+        },
+        whole_tumor: String
     }
 });
 

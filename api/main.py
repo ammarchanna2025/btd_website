@@ -1,9 +1,11 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, File, UploadFile, Form
 import nibabel as nib
 import numpy as np
 import torch
 from monai.networks.nets import UNet
-from monai.transforms import Compose, ScaleIntensityRange, ToTensor
+from monai.transforms.compose import Compose
+from monai.transforms.intensity.array import ScaleIntensityRange
+from monai.transforms.utility.array import ToTensor
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Dict, Optional
@@ -176,9 +178,16 @@ except Exception as e:
 
 # --- API ---
 @app.post("/analyze", response_model=TumorResponse)
-async def analyze_tumor(request: PatientRequest):
+async def analyze_tumor(
+    patient_id: str = Form(...),
+    nifti_file: UploadFile = File(...)
+):
+    # Save the uploaded file
+    file_location = f"temp_uploads/{nifti_file.filename}"
+    with open(file_location, "wb") as f:
+        f.write(await nifti_file.read())
     try:
-        results = segmentor.process_patient(request.patient_id, request.image)
+        results = segmentor.process_patient(patient_id, file_location)
         return results
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -2,6 +2,7 @@ import userModel from '../models/userModel.js';
 import mriUploadModel from '../models/mriUploadModel.js';
 import analysisModel from '../models/analysisModel.js';
 import reportModel from '../models/reportModel.js';
+import fastapiAnalysisModel from '../models/fastapiAnalysisModel.js';
 
 // Get admin dashboard statistics
 export const getDashboardStats = async (req, res) => {
@@ -14,9 +15,15 @@ export const getDashboardStats = async (req, res) => {
         const totalUploads = await mriUploadModel.countDocuments();
         const totalAnalyses = await analysisModel.countDocuments();
         const totalReports = await reportModel.countDocuments();
-        
+
         const reportsVerified = await reportModel.countDocuments({ status: 'verified' });
         const reportsPending = await reportModel.countDocuments({ status: { $in: ['generated', 'assigned', 'under_review'] } });
+
+        // Flask API Analysis Statistics
+        const totalFlaskAnalyses = await fastapiAnalysisModel.countDocuments();
+        const flaskAnalysesToday = await fastapiAnalysisModel.countDocuments({
+            createdAt: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) }
+        });
         
         // Recent activity
         const recentUploads = await mriUploadModel.find()
@@ -62,6 +69,10 @@ export const getDashboardStats = async (req, res) => {
                     tumorDetected,
                     noTumorDetected,
                     tumorLevelDistribution: tumorLevelStats
+                },
+                flaskAnalysis: {
+                    total: totalFlaskAnalyses,
+                    today: flaskAnalysesToday
                 }
             },
             recentActivity: {
@@ -439,6 +450,54 @@ export const fixDoctorVerification = async (req, res) => {
         res.status(500).json({
             success: false,
             message: "Error fixing doctor verification"
+        });
+    }
+};
+
+// Get all Flask API analyses for admin
+export const getAllFlaskAnalyses = async (req, res) => {
+    try {
+        console.log('🔍 Admin: Fetching Flask API analyses...');
+        const { page = 1, limit = 10, patient_id } = req.query;
+
+        let query = {};
+        if (patient_id && patient_id !== 'all') {
+            query.patient_id = { $regex: patient_id, $options: 'i' };
+        }
+
+        console.log('📊 Query:', query);
+
+        const analyses = await fastapiAnalysisModel.find(query)
+            .populate('userId', 'name email')
+            .sort({ createdAt: -1 })
+            .limit(limit * 1)
+            .skip((page - 1) * limit);
+
+        const total = await fastapiAnalysisModel.countDocuments(query);
+
+        console.log(`✅ Found ${analyses.length} analyses (total: ${total})`);
+        console.log('📋 Sample analysis:', analyses[0] ? {
+            id: analyses[0]._id,
+            patient_id: analyses[0].patient_id,
+            user: analyses[0].userId?.name
+        } : 'No analyses found');
+
+        res.json({
+            success: true,
+            analyses,
+            pagination: {
+                current: page,
+                pages: Math.ceil(total / limit),
+                total
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Error fetching Flask API analyses:', error);
+        res.status(500).json({
+            success: false,
+            message: "Error fetching Flask API analyses",
+            error: error.message
         });
     }
 };

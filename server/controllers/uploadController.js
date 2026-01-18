@@ -15,7 +15,12 @@ const storage = multer.diskStorage({
         cb(null, uploadDir);
     },
     filename: (req, file, cb) => {
-        const uniqueName = `${uuidv4()}-${Date.now()}${path.extname(file.originalname)}`;
+        // Handle .nii.gz files properly
+        let extension = path.extname(file.originalname);
+        if (file.originalname.toLowerCase().endsWith('.nii.gz')) {
+            extension = '.nii.gz';
+        }
+        const uniqueName = `${uuidv4()}-${Date.now()}${extension}`;
         cb(null, uniqueName);
     }
 });

@@ -10,6 +10,7 @@ const AdminDashboard = () => {
     const [stats, setStats] = useState(null);
     const [users, setUsers] = useState([]);
     const [reports, setReports] = useState([]);
+    const [flaskAnalyses, setFlaskAnalyses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
     const [userFilter, setUserFilter] = useState('all');
@@ -52,9 +53,18 @@ const AdminDashboard = () => {
                 throw new Error('Backend URL not configured');
             }
 
+            // Get authentication token
+            const token = localStorage.getItem('token');
+            const authHeaders = {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            };
+
             // Fetch dashboard stats
             try {
-                const statsResponse = await axios.get(`${backendUrl}/api/admin/dashboard`);
+                const statsResponse = await axios.get(`${backendUrl}/api/admin/dashboard`, {
+                    headers: authHeaders
+                });
                 if (statsResponse.data.success) {
                     setStats(statsResponse.data.stats);
                 }
@@ -65,7 +75,9 @@ const AdminDashboard = () => {
 
             // Fetch users
             try {
-                const usersResponse = await axios.get(`${backendUrl}/api/admin/users`);
+                const usersResponse = await axios.get(`${backendUrl}/api/admin/users`, {
+                    headers: authHeaders
+                });
                 if (usersResponse.data.success) {
                     setUsers(usersResponse.data.users || []);
                 }
@@ -76,13 +88,36 @@ const AdminDashboard = () => {
 
             // Fetch reports
             try {
-                const reportsResponse = await axios.get(`${backendUrl}/api/admin/reports`);
+                const reportsResponse = await axios.get(`${backendUrl}/api/admin/reports`, {
+                    headers: authHeaders
+                });
                 if (reportsResponse.data.success) {
                     setReports(reportsResponse.data.reports || []);
                 }
             } catch (reportsError) {
                 console.error('Error fetching reports:', reportsError);
                 setReports([]);
+            }
+
+            // Fetch Flask API analyses
+            try {
+                console.log('🔄 Admin: Fetching Flask API analyses from backend...');
+                console.log('🔑 Admin token found:', !!token);
+
+                const flaskResponse = await axios.get(`${backendUrl}/api/admin/flask-analyses`, {
+                    headers: authHeaders
+                });
+                console.log('📥 Admin Flask response:', flaskResponse.data);
+                if (flaskResponse.data.success) {
+                    console.log('✅ Admin Flask analyses found:', flaskResponse.data.analyses.length);
+                    setFlaskAnalyses(flaskResponse.data.analyses || []);
+                } else {
+                    console.log('❌ Admin Flask response not successful:', flaskResponse.data.message);
+                }
+            } catch (flaskError) {
+                console.error('❌ Error fetching Flask analyses:', flaskError);
+                console.error('Error details:', flaskError.response?.data);
+                setFlaskAnalyses([]);
             }
 
         } catch (error) {
@@ -263,6 +298,16 @@ const AdminDashboard = () => {
                             >
                                 Reports
                             </button>
+                            <button
+                                onClick={() => setActiveTab('flask-analyses')}
+                                className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                                    activeTab === 'flask-analyses'
+                                        ? 'border-blue-500 text-blue-600'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                }`}
+                            >
+                                Flask API Analyses
+                            </button>
                         </nav>
                     </div>
 
@@ -364,6 +409,37 @@ const AdminDashboard = () => {
                                                     <div className="flex justify-between">
                                                         <span className="text-gray-600">Pending:</span>
                                                         <span className="font-medium text-yellow-600">{stats.reports?.pending || 0}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Flask API Analysis Stats */}
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                                            <div className="bg-white border border-gray-200 rounded-lg p-6">
+                                                <h3 className="text-lg font-medium text-gray-900 mb-4">Flask API Analysis</h3>
+                                                <div className="space-y-3">
+                                                    <div className="flex justify-between">
+                                                        <span className="text-gray-600">Total Analyses:</span>
+                                                        <span className="font-medium text-blue-600">{stats.flaskAnalysis?.total || 0}</span>
+                                                    </div>
+                                                    <div className="flex justify-between">
+                                                        <span className="text-gray-600">Today:</span>
+                                                        <span className="font-medium text-purple-600">{stats.flaskAnalysis?.today || 0}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="bg-white border border-gray-200 rounded-lg p-6">
+                                                <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
+                                                <div className="space-y-3">
+                                                    <div className="flex justify-between">
+                                                        <span className="text-gray-600">Flask Analyses:</span>
+                                                        <span className="font-medium">{flaskAnalyses.length}</span>
+                                                    </div>
+                                                    <div className="flex justify-between">
+                                                        <span className="text-gray-600">Traditional Reports:</span>
+                                                        <span className="font-medium">{reports.length}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -654,6 +730,86 @@ const AdminDashboard = () => {
                                                 </div>
                                             );
                                         })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {activeTab === 'flask-analyses' && (
+                            <div className="space-y-6">
+                                <div className="flex justify-between items-center">
+                                    <h3 className="text-lg font-medium text-gray-900">Flask API Analysis Results</h3>
+                                    <div className="text-sm text-gray-500">
+                                        Total: {flaskAnalyses.length} analyses
+                                    </div>
+                                </div>
+
+                                {flaskAnalyses.length === 0 ? (
+                                    <div className="text-center py-8">
+                                        <p className="text-gray-500">No Flask API analyses found.</p>
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {flaskAnalyses.map((analysis) => (
+                                            <div key={analysis._id} className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
+                                                <div className="flex justify-between items-start mb-4">
+                                                    <h4 className="text-lg font-medium text-gray-900">
+                                                        Flask API Analysis
+                                                    </h4>
+                                                    <span className="px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
+                                                        {analysis.patient_id}
+                                                    </span>
+                                                </div>
+
+                                                <div className="space-y-3">
+                                                    <div className="grid grid-cols-3 gap-2 text-sm">
+                                                        <div className="text-center">
+                                                            <div className="font-medium text-red-600">{analysis.tumor_core}</div>
+                                                            <div className="text-gray-500">Tumor Core</div>
+                                                        </div>
+                                                        <div className="text-center">
+                                                            <div className="font-medium text-orange-600">{analysis.whole_tumor}</div>
+                                                            <div className="text-gray-500">Whole Tumor</div>
+                                                        </div>
+                                                        <div className="text-center">
+                                                            <div className="font-medium text-yellow-600">{analysis.enhancing_tumor}</div>
+                                                            <div className="text-gray-500">Enhancing</div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="border-t pt-3">
+                                                        <div className="flex justify-between text-sm">
+                                                            <span className="text-gray-600">Patient:</span>
+                                                            <span className="font-medium">{analysis.userId?.name || 'Unknown'}</span>
+                                                        </div>
+                                                        <div className="flex justify-between text-sm">
+                                                            <span className="text-gray-600">Email:</span>
+                                                            <span className="font-medium">{analysis.userId?.email || 'Unknown'}</span>
+                                                        </div>
+                                                        <div className="flex justify-between text-sm">
+                                                            <span className="text-gray-600">Date:</span>
+                                                            <span className="font-medium">
+                                                                {analysis.createdAt ?
+                                                                    format(new Date(analysis.createdAt), 'MMM dd, yyyy HH:mm') :
+                                                                    'Unknown'
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    {analysis.stage?.brain_volume && (
+                                                        <div className="border-t pt-3">
+                                                            <div className="text-sm">
+                                                                <span className="text-gray-600">Stage: </span>
+                                                                <span className="font-medium text-purple-600">
+                                                                    {analysis.stage.brain_volume}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
                                     </div>
                                 )}
                             </div>

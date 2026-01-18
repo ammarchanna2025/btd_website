@@ -5,7 +5,7 @@ import fs from 'fs';
 import fastapiAnalysisModel from '../models/fastapiAnalysisModel.js';
 import mriUploadModel from '../models/mriUploadModel.js';
 
-const FASTAPI_URL = process.env.FASTAPI_URL || 'http://localhost:8000';
+const FASTAPI_URL = process.env.FASTAPI_URL || 'http://127.0.0.1:8000';
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -170,7 +170,7 @@ export const getFastapiAnalysisHistory = async (req, res) => {
 export const getFastapiAnalysis = async (req, res) => {
     try {
         const { analysisId } = req.params;
-        
+
         const analysis = await fastapiAnalysisModel.findOne({
             _id: analysisId,
             userId: req.user._id
@@ -193,6 +193,90 @@ export const getFastapiAnalysis = async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Error fetching analysis'
+        });
+    }
+};
+
+// Save Flask API analysis results from frontend
+export const saveFlaskAnalysis = async (req, res) => {
+    try {
+        const {
+            patient_id,
+            tumor_core,
+            whole_tumor,
+            enhancing_tumor,
+            volumes_mm3,
+            confidence,
+            stage,
+            filename
+        } = req.body;
+
+        // Validate required fields
+        if (!patient_id || !tumor_core || !whole_tumor || !enhancing_tumor) {
+            return res.status(400).json({
+                success: false,
+                message: 'Missing required analysis data'
+            });
+        }
+
+        // Prepare volumes_mm3 with proper defaults
+        const volumesData = volumes_mm3 || {};
+        const preparedVolumes = {
+            tumor_core: volumesData.tumor_core || null,
+            whole_tumor: volumesData.whole_tumor || null,
+            enhancing_tumor: volumesData.enhancing_tumor || null,
+            brain_volume: volumesData.brain_volume || null
+        };
+
+        // Prepare confidence and stage as simple values
+        const preparedConfidence = confidence || null;
+        const preparedStage = stage || null;
+
+        // Save results to MongoDB
+        const analysisRecord = new fastapiAnalysisModel({
+            patient_id: patient_id,
+            tumor_core: tumor_core,
+            whole_tumor: whole_tumor,
+            enhancing_tumor: enhancing_tumor,
+            volumes_mm3: preparedVolumes,
+            confidence: preparedConfidence,
+            stage: preparedStage,
+            userId: req.user._id,
+            mriUploadId: null // Could be linked if needed
+        });
+
+        await analysisRecord.save();
+
+        res.json({
+            success: true,
+            message: 'Flask API analysis results saved successfully',
+            analysisId: analysisRecord._id,
+            analysis: analysisRecord
+        });
+
+    } catch (error) {
+        console.error('Error saving Flask analysis:', error);
+        console.error('Error details:', {
+            message: error.message,
+            stack: error.stack,
+            name: error.name
+        });
+
+        // Check if it's a validation error
+        if (error.name === 'ValidationError') {
+            console.error('Validation errors:', error.errors);
+            return res.status(400).json({
+                success: false,
+                message: 'Validation error: ' + Object.keys(error.errors).join(', '),
+                error: error.message,
+                validationErrors: error.errors
+            });
+        }
+
+        res.status(500).json({
+            success: false,
+            message: 'Error saving analysis results',
+            error: error.message
         });
     }
 };

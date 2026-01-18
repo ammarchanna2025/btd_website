@@ -6,7 +6,8 @@ import {
     deleteUser,
     getAllReports,
     getAnalytics,
-    fixDoctorVerification
+    fixDoctorVerification,
+    getAllFlaskAnalyses
 } from '../controllers/adminController.js';
 import { adminAuth } from '../middleware/roleAuth.js';
 
@@ -26,6 +27,9 @@ adminRouter.delete('/user/:userId', adminAuth, deleteUser);
 
 // Get all reports
 adminRouter.get('/reports', adminAuth, getAllReports);
+
+// Get all Flask API analyses
+adminRouter.get('/flask-analyses', adminAuth, getAllFlaskAnalyses);
 
 // Get analytics
 adminRouter.get('/analytics', adminAuth, getAnalytics);

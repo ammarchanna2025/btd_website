@@ -7,6 +7,8 @@ import { format } from 'date-fns';
 import NiftiViewer from './NiftiViewer';
 
 const AnalysisResults = ({ upload, onUpdate }) => {
+
+     const flaskUrl = 'http://localhost:8000';
     const { backendUrl } = useContext(AppContent);
     const [analyzing, setAnalyzing] = useState(false);
     const [showDetails, setShowDetails] = useState(false);
@@ -14,11 +16,14 @@ const AnalysisResults = ({ upload, onUpdate }) => {
     const handleAnalyze = async () => {
         try {
             setAnalyzing(true);
-            const response = await axios.post('http://localhost:8000/analyze');
-            
+            const response = await axios.post(
+                `${flaskUrl}/analyze`,
+                { upload_id: upload._id },
+                { headers: { 'Content-Type': 'application/json' } }
+            );
+
             if (response.data.success) {
                 toast.success('Analysis started! Please wait for results.');
-                // Poll for results
                 pollForResults();
             } else {
                 toast.error(response.data.message);
@@ -29,6 +34,8 @@ const AnalysisResults = ({ upload, onUpdate }) => {
             setAnalyzing(false);
         }
     };
+
+    
 
     const pollForResults = () => {
         const interval = setInterval(async () => {
@@ -44,15 +51,12 @@ const AnalysisResults = ({ upload, onUpdate }) => {
                 console.error('Polling error:', error);
             }
         }, 3000);
-
-        // Stop polling after 2 minutes
         setTimeout(() => clearInterval(interval), 120000);
-    };
+     };
 
-    const handleGenerateReport = async () => {
+  const handleGenerateReport = async () => {
         try {
             const response = await axios.post(`${backendUrl}/api/report/generate/${upload.analysisId._id}`);
-            
             if (response.data.success) {
                 toast.success('Report generated successfully!');
                 onUpdate && onUpdate();
@@ -273,3 +277,86 @@ const AnalysisResults = ({ upload, onUpdate }) => {
 };
 
 export default AnalysisResults;
+
+
+
+
+
+
+// /* eslint-disable react/prop-types */
+// import { useState, useContext } from 'react';
+// import { AppContent } from '../context/AppContext';
+// import axios from 'axios';
+// import { toast } from 'react-toastify';
+// import { format } from 'date-fns';
+// import NiftiViewer from './NiftiViewer';
+
+// const flaskUrl = 'http://localhost:8000'; // ✅ Flask API base URL
+
+// const AnalysisResults = ({ upload, onUpdate }) => {
+//     const { backendUrl } = useContext(AppContent); // Express API
+//     const [analyzing, setAnalyzing] = useState(false);
+//     const [showDetails, setShowDetails] = useState(false);
+
+//     const handleAnalyze = async () => {
+//         try {
+//             setAnalyzing(true);
+//             const response = await axios.post(
+//                 `${flaskUrl}/analyze`,
+//                 { upload_id: upload._id },
+//                 { headers: { 'Content-Type': 'application/json' } }
+//             );
+
+//             if (response.data.success) {
+//                 toast.success('Analysis started! Please wait for results.');
+//                 pollForResults();
+//             } else {
+//                 toast.error(response.data.message);
+//             }
+//         } catch (error) {
+//             toast.error(error.response?.data?.message || 'Analysis failed');
+//         } finally {
+//             setAnalyzing(false);
+//         }
+//     };
+
+//     const pollForResults = () => {
+//         const interval = setInterval(async () => {
+//             try {
+//                 const response = await axios.get(`${backendUrl}/api/analysis/results/${upload._id}`);
+//                 if (response.data.success && response.data.status === 'completed') {
+//                     clearInterval(interval);
+//                     onUpdate && onUpdate();
+//                     toast.success('Analysis completed!');
+//                 }
+//             } catch (error) {
+//                 clearInterval(interval);
+//                 console.error('Polling error:', error);
+//             }
+//         }, 3000);
+//         setTimeout(() => clearInterval(interval), 120000);
+//     };
+
+//     const handleGenerateReport = async () => {
+//         try {
+//             const response = await axios.post(`${backendUrl}/api/report/generate/${upload.analysisId._id}`);
+//             if (response.data.success) {
+//                 toast.success('Report generated successfully!');
+//                 onUpdate && onUpdate();
+//             } else {
+//                 toast.error(response.data.message);
+//             }
+//         } catch (error) {
+//             toast.error(error.response?.data?.message || 'Report generation failed');
+//         }
+//     };
+
+//     // 🟩 UI logic remains unchanged...
+
+//     return (
+//         // ... full JSX remains the same from your existing code
+//         // No need to repeat it all unless you want the full file here
+//     );
+// };
+
+// export default AnalysisResults;

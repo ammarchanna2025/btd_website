@@ -17,6 +17,7 @@ export const AppContextProvider = (props)=>{
     axios.defaults.withCredentials = true;
 
     const backendUrl = import.meta.env.VITE_BACKEND_URL
+    const apiUrl = import.meta.env.API_URL
     const [isLoggedin, setIsLoggedin] = useState(false);
     const [userData, setUserData] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -146,7 +147,8 @@ export const AppContextProvider = (props)=>{
         userData,setUserData,
         getUserData,
         logout,
-        loading
+        loading,
+        apiUrl
     }
 
     return(

@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useCallback } from 'react';
 import { AppContent } from '../context/AppContext';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -6,32 +6,67 @@ import Navbar from '../components/Navbar';
 import ImageUpload from '../components/ImageUpload';
 import AnalysisResults from '../components/AnalysisResults';
 import ReportCard from '../components/ReportCard';
+import FlaskAnalysisCard from '../components/FlaskAnalysisCard';
+import tokenManager from '../utils/tokenManager';
 
 const UserDashboard = () => {
-    const { backendUrl, userData } = useContext(AppContent);
+    const { backendUrl, userData, isLoggedin, loading: contextLoading } = useContext(AppContent);
     const [uploads, setUploads] = useState([]);
     const [reports, setReports] = useState([]);
+    const [flaskAnalyses, setFlaskAnalyses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('upload');
 
-    useEffect(() => {
-        fetchUserData();
-    }, []);
-
-    const fetchUserData = async () => {
+    const fetchUserData = useCallback(async () => {
         try {
             setLoading(true);
-            
+
+            // Get authentication token using tokenManager
+            const token = tokenManager.getToken() || localStorage.getItem('token');
+            console.log('🔐 UserDashboard authentication check:');
+            console.log('  - tokenManager token:', !!tokenManager.getToken());
+            console.log('  - legacy token:', !!localStorage.getItem('token'));
+            console.log('  - final token:', !!token);
+            console.log('  - userData from context:', userData);
+
+            if (!token) {
+                console.log('❌ No token found, showing login error');
+                toast.error('Please log in to access your dashboard');
+                return;
+            }
+
+            const authHeaders = {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            };
+
             // Fetch uploads
-            const uploadsResponse = await axios.get(`${backendUrl}/api/upload/user`);
+            const uploadsResponse = await axios.get(`${backendUrl}/api/upload/user`, {
+                headers: authHeaders
+            });
             if (uploadsResponse.data.success) {
                 setUploads(uploadsResponse.data.uploads);
             }
 
             // Fetch reports
-            const reportsResponse = await axios.get(`${backendUrl}/api/report/user/all`);
+            const reportsResponse = await axios.get(`${backendUrl}/api/report/user/all`, {
+                headers: authHeaders
+            });
             if (reportsResponse.data.success) {
                 setReports(reportsResponse.data.reports);
+            }
+
+            // Fetch Flask API analysis history
+            console.log('🔄 Fetching Flask API analysis history...');
+            const flaskResponse = await axios.get(`${backendUrl}/api/fastapi/history`, {
+                headers: authHeaders
+            });
+            console.log('📥 Flask API history response:', flaskResponse.data);
+            if (flaskResponse.data.success) {
+                console.log('✅ Flask analyses found:', flaskResponse.data.analyses.length);
+                setFlaskAnalyses(flaskResponse.data.analyses);
+            } else {
+                console.log('❌ Failed to fetch Flask analyses:', flaskResponse.data.message);
             }
 
         } catch (error) {
@@ -40,7 +75,17 @@ const UserDashboard = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [backendUrl, userData]);
+
+    useEffect(() => {
+        // Wait for context to load before fetching data
+        if (!contextLoading && isLoggedin) {
+            fetchUserData();
+        } else if (!contextLoading && !isLoggedin) {
+            console.log('❌ User not logged in according to context');
+            setLoading(false);
+        }
+    }, [contextLoading, isLoggedin, fetchUserData]);
 
     const handleUploadSuccess = () => {
         fetchUserData();
@@ -96,52 +141,7 @@ const UserDashboard = () => {
                     </p>
                 </div>
 
-                {/* Stats Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                    <div className="bg-white rounded-lg shadow-sm p-6">
-                        <div className="flex items-center">
-                            <div className="p-3 rounded-full bg-blue-100 text-blue-600">
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                </svg>
-                            </div>
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600">Total Uploads</p>
-                                <p className="text-2xl font-bold text-gray-900">{uploads.length}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-sm p-6">
-                        <div className="flex items-center">
-                            <div className="p-3 rounded-full bg-green-100 text-green-600">
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                            </div>
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600">Analyzed</p>
-                                <p className="text-2xl font-bold text-gray-900">
-                                    {uploads.filter(u => u.status === 'analyzed').length}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-sm p-6">
-                        <div className="flex items-center">
-                            <div className="p-3 rounded-full bg-purple-100 text-purple-600">
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                            </div>
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600">Reports</p>
-                                <p className="text-2xl font-bold text-gray-900">{reports.length}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                
 
                 {/* Tab Navigation */}
                 <div className="bg-white rounded-lg shadow-sm mb-8">
@@ -203,19 +203,50 @@ const UserDashboard = () => {
                         )}
 
                         {activeTab === 'reports' && (
-                            <div className="space-y-4">
+                            <div className="space-y-6">
                                 <h3 className="text-lg font-medium text-gray-900 mb-4">My Reports</h3>
-                                {reports.length === 0 ? (
+
+                                {reports.length === 0 && flaskAnalyses.length === 0 ? (
                                     <p className="text-gray-500 text-center py-8">No reports generated yet</p>
                                 ) : (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                        {reports.map((report) => (
-                                            <ReportCard 
-                                                key={report._id} 
-                                                report={report} 
-                                                onUpdate={fetchUserData}
-                                            />
-                                        ))}
+                                    <div className="space-y-8">
+                                        {/* Flask API Analysis Results */}
+                                        {flaskAnalyses.length > 0 && (
+                                            <div>
+                                                <h4 className="text-md font-medium text-gray-800 mb-4 flex items-center">
+                                                    <span className="w-2 h-2 bg-blue-500 rounded-full mr-3"></span>
+                                                    Flask API Analysis Results ({flaskAnalyses.length})
+                                                </h4>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                    {flaskAnalyses.map((analysis) => (
+                                                        <FlaskAnalysisCard
+                                                            key={analysis._id}
+                                                            analysis={analysis}
+                                                            onUpdate={fetchUserData}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Traditional Reports */}
+                                        {reports.length > 0 && (
+                                            <div>
+                                                <h4 className="text-md font-medium text-gray-800 mb-4 flex items-center">
+                                                    <span className="w-2 h-2 bg-purple-500 rounded-full mr-3"></span>
+                                                    Traditional Reports ({reports.length})
+                                                </h4>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                    {reports.map((report) => (
+                                                        <ReportCard
+                                                            key={report._id}
+                                                            report={report}
+                                                            onUpdate={fetchUserData}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
